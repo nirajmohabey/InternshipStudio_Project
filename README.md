@@ -1,8 +1,8 @@
-# Customer Targeting Intelligence Platform
+# Personal loan campaign targeting
 
 ## 1. Executive Summary
 
-This repository implements an end-to-end **decision-driven ML system** for retail banking campaign targeting: it estimates **personal loan acceptance probability**, selects **operating thresholds** on a validation set under explicit **cost assumptions**, applies a **three-tier contact policy**, and quantifies **economic outcomes** against simple baselines. The design prioritizes **reproducibility** (YAML config, fixed splits), **metric correctness** (ROC-AUC from `predict_proba`, never from hard labels), and a **thin production API** (FastAPI) for scoring and decisions.
+Estimate which customers will accept a personal loan offer. The pipeline chooses contact thresholds on validation data and compares the campaign’s estimated return with simpler targeting policies.
 
 ## 2. Problem
 
@@ -115,20 +115,3 @@ curl -X POST http://127.0.0.1:8000/simulate_campaign -H "Content-Type: applicati
 - **No individual fairness** or regulatory compliance checks are implemented.
 - **API** is a minimal synchronous service (no auth, rate limits, or model registry).
 
-## 10. Why this is not a toy model
-
-- **Classifier vs decision system**: The product is not a single AUC number. It couples **probability estimates**, **explicit policy tiers** (no action / email / call), **optional contact budgets**, **top‑k volume strategies**, and **economic simulation** (expected profit when labels are unknown; realized profit when optional labels are supplied).
-- **Cost-sensitive behavior**: Thresholds are tuned on validation data under **stated cost asymmetry** (wasted contacts vs missed conversions), not only ranking accuracy.
-- **Targeting strategies**: The same scores support **score cutoffs** and **fixed portfolio sizes** (top 5/10/20%), reflecting how marketing teams often work under **capacity or spend caps**.
-- **Explainability**: Random Forest and logistic models both expose **drivers** in transformed feature space; API decisions return **reason codes** aligned to tier semantics.
-- **Honesty about this dataset**: The public **bank personal loan** table is **highly separable** for off-the-shelf models; holdout metrics can look **optimistic** and **do not** represent production credit or marketing performance. **Real-world deployment** requires **temporal validation**, **policy simulation on fresh data**, **calibrated costs**, and **controlled experiments** before any operational use.
-
-### Dataset realism (read this before citing metrics)
-
-- **High separability** → reported ROC-AUC / precision@k can be **inflated** relative to messier production distributions.
-- **Static snapshot** → no drift, no feedback loops, no compliance or channel constraints modeled here.
-- **Results are scenario outputs** under `configs/default.yaml`; they are **not** evidence of live business impact.
-
----
-
-**Before vs after:** The prior state was notebook-centric coursework on the same dataset. The current state is a **config-driven**, **tested**, **scriptable** pipeline with **decision logic**, **business baselines**, **budget-aware threshold search**, **targeting comparisons**, **interpretability exports**, and an **API** (including **campaign simulation**), with **no notebooks** and **no Colab-specific code**.
