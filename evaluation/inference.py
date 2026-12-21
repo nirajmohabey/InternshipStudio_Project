@@ -23,7 +23,9 @@ def predict_proba_batched(
     n = len(X)
     if n == 0:
         return np.zeros(0, dtype=np.float64)
-    if n <= chunk_size or n_jobs <= 1:
+    if chunk_size < 1:
+        raise ValueError("chunk_size must be positive")
+    if n <= chunk_size:
         return positive_class_probs(model, X)
 
     starts = list(range(0, n, chunk_size))
