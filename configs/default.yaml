@@ -105,7 +105,7 @@ interpretability:
   top_n_features: 15
 
 inference:
-  batch_chunk_size: 4096
+  batch_chunk_size: 128
   parallel_chunk_jobs: 1
 
 calibration:

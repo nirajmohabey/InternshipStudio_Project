@@ -92,19 +92,25 @@ python -m pytest tests/ -q
 **API** (after `run.py` has produced `outputs/model.joblib`):
 
 ```bash
-uvicorn api.main:app --reload --host 127.0.0.1 --port 8000
+uvicorn api.main:app --workers 1 --host 127.0.0.1 --port 8000
 ```
+
+Set SCORING_CLIENT_KEYS on the server to a comma-separated list of up to 32 distinct random alphanumeric keys (32–128 characters each). Give each caller one key via its secret store as SCORING_KEY. Keep the server on loopback or behind TLS. Restart on key or model changes.
+
+Each client has 30 calls per minute, including job polling. Only one score or job per client and two total can run at a time. Keep one API worker since limits and results are in memory. Use an upstream shared limiter and job store before scaling out.
+
+Synchronous calls accept up to 512 rows and 256 KiB, enough for four default chunks of 128 rows. For larger cohorts, POST the same body to `/jobs/predict_batch` or `/jobs/simulate_campaign` (up to 2,048 rows and 1 MiB). Poll `GET /jobs/{job_id}` with the same key. The latest result per client expires after five minutes or on restart. Read it before submitting another job. Split larger datasets offline, preserving whole-cohort campaign rankings. Requests have 10 seconds for uploading and 20 seconds for isolated scoring. Busy workers return 429.
 
 Example (single score):
 
 ```bash
-curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" -d "{\"features\": {\"Age\": 45, \"Income\": 80, \"Family\": 3, \"CCAvg\": 2.0, \"Education\": 2, \"Mortgage\": 0, \"Securities Account\": 0, \"CD Account\": 0, \"Online\": 1, \"CreditCard\": 0}}"
+curl -H "Authorization: Bearer $SCORING_KEY" -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" -d "{\"features\": {\"Age\": 45, \"Income\": 80, \"Family\": 3, \"CCAvg\": 2.0, \"Education\": 2, \"Mortgage\": 0, \"Securities Account\": 0, \"CD Account\": 0, \"Online\": 1, \"CreditCard\": 0}}"
 ```
 
 Campaign simulation (expected profit from scores; optional `actual_outcomes` for realized KPIs):
 
 ```bash
-curl -X POST http://127.0.0.1:8000/simulate_campaign -H "Content-Type: application/json" -d "{\"budget\": 50, \"strategy\": \"top_k\", \"rows\": [{\"Age\": 45, \"Income\": 120, \"Family\": 3, \"CCAvg\": 3.0, \"Education\": 2, \"Mortgage\": 0, \"Securities Account\": 0, \"CD Account\": 0, \"Online\": 1, \"CreditCard\": 0}]}"
+curl -H "Authorization: Bearer $SCORING_KEY" -X POST http://127.0.0.1:8000/simulate_campaign -H "Content-Type: application/json" -d "{\"budget\": 50, \"strategy\": \"top_k\", \"rows\": [{\"Age\": 45, \"Income\": 120, \"Family\": 3, \"CCAvg\": 3.0, \"Education\": 2, \"Mortgage\": 0, \"Securities Account\": 0, \"CD Account\": 0, \"Online\": 1, \"CreditCard\": 0}]}"
 ```
 
 ## 9. Limitations
@@ -113,5 +119,5 @@ curl -X POST http://127.0.0.1:8000/simulate_campaign -H "Content-Type: applicati
 - **Economics are assumptions**; real campaigns need calibrated costs, channel lift, compliance, and experimentation.
 - **Threshold grid** is exhaustive but coarse; production systems often add monotonic constraints, calibration, and continuous optimization.
 - **No individual fairness** or regulatory compliance checks are implemented.
-- **API** is a minimal synchronous service (no auth, rate limits, or model registry).
+- **API** uses a local trusted model and process-local admission limits. There is no model registry.
 
